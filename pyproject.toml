@@ -1,0 +1,100 @@
+[build-system]
+# 77.0.3+ understands PEP 639 license metadata (license = "<SPDX>", license-files).
+# On Python 3.9 this resolves to setuptools 82.x, the last series for 3.9.
+requires = ["setuptools>=77.0.3"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "erase"
+version = "0.1.0"
+description = "Remove every occurrence of a value from a list, in place, with a fast C implementation."
+readme = "README.md"
+requires-python = ">=3.9"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Muhammad Asad Janjua" }]
+keywords = [
+    "list",
+    "remove",
+    "remove-all",
+    "erase",
+    "delete",
+    "in-place",
+    "sequence",
+    "c-extension",
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: C",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
+    "Programming Language :: Python :: Free Threading :: 2 - Beta",
+    "Programming Language :: Python :: Implementation :: CPython",
+    "Programming Language :: Python :: Implementation :: PyPy",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+    "Typing :: Typed",
+]
+
+[project.urls]
+Homepage = "https://github.com/KripKrop72724/erase"
+Source = "https://github.com/KripKrop72724/erase"
+Issues = "https://github.com/KripKrop72724/erase/issues"
+Changelog = "https://github.com/KripKrop72724/erase/blob/main/CHANGELOG.md"
+
+# The C extension erase._erase is declared in setup.py: whether it is built,
+# and whether a failed compile is fatal, depends on the interpreter and on the
+# ERASE_PURE_BUILD / ERASE_REQUIRE_C environment variables.
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["erase", "erase.*"]
+
+[tool.setuptools.package-data]
+erase = ["py.typed", "*.pyi"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.cibuildwheel]
+# No `build` selector: cibuildwheel builds every CPython that requires-python
+# allows and that it supports by default. With cibuildwheel 4.3.x that is
+# cp39 to cp315 plus the free-threaded cp314t and cp315t.
+# PyPy and GraalPy stay disabled; they install the py3-none-any wheel.
+enable = []
+build-verbosity = 1
+# `environment` applies to the build and the test steps. ERASE_REQUIRE_C=1 makes
+# a failed compile an error and makes the test suite insist on the C extension.
+# test-environment repeats it so the tests keep that guarantee even if a
+# platform override ever replaces `environment`.
+environment = { ERASE_REQUIRE_C = "1" }
+test-environment = { ERASE_REQUIRE_C = "1" }
+test-requires = ["pytest"]
+# Runs in a fresh venv against the installed (repaired) wheel. The first command
+# is a smoke check independent of the test suite: the wheel must load the C
+# extension, and on free-threaded builds importing it must not re-enable the GIL.
+test-command = [
+    "python -c \"import sys, sysconfig, erase; assert erase.HAS_C_EXTENSION, 'C extension not loaded'; assert not (sysconfig.get_config_var('Py_GIL_DISABLED') and sys._is_gil_enabled()), 'importing erase re-enabled the GIL'\"",
+    "pytest -q {project}/tests",
+]
+
+[tool.cibuildwheel.linux]
+# Native arch only: x86_64 on ubuntu-24.04, aarch64 on ubuntu-24.04-arm.
+# Each gets manylinux_2_28 and musllinux_1_2 wheels.
+archs = ["auto"]
+
+[tool.cibuildwheel.macos]
+# Native arch only: x86_64 on the Intel runner, arm64 on the Apple silicon one.
+archs = ["native"]
+
+[tool.cibuildwheel.windows]
+# AMD64 on windows-latest, ARM64 on windows-11-arm. No 32-bit x86.
+archs = ["auto64"]

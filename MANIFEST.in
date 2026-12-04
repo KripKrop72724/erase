@@ -1,0 +1,9 @@
+# Files the sdist needs on top of setuptools' defaults (pyproject.toml,
+# setup.py, the package sources, py.typed / *.pyi, README.md and LICENSE).
+# csrc/ is grafted explicitly so the C source is in the sdist even when the
+# sdist is built with ERASE_PURE_BUILD=1 (no ext_modules declared).
+include README.md CHANGELOG.md LICENSE
+graft csrc
+graft tests
+graft benchmarks
+global-exclude *.py[cod] *.so *.pyd *.o *.obj .DS_Store
