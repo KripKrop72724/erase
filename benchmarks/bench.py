@@ -81,12 +81,16 @@ def _plant(rng, n, ratio, make_other, make_match):
     return [make_match() if i in hits else make_other() for i in range(n)]
 
 
+def _word(key):
+    return f"w{key:05d}"  # a new str object on every call
+
+
 def _words(rng, n, ratio):
     # Every item is its own str object (as when read from a file); the
     # matches are equal to the value but are not the same object.
     keys = [k for k in range(1000) if k != 7]
-    items = _plant(rng, n, ratio, lambda: "w%05d" % rng.choice(keys), lambda: "w%05d" % 7)
-    return items, "w%05d" % 7
+    items = _plant(rng, n, ratio, lambda: _word(rng.choice(keys)), lambda: _word(7))
+    return items, _word(7)
 
 
 def _small_ints(rng, n, ratio):
@@ -314,8 +318,8 @@ def main(argv=None):
             best = time_large(base, v, once, args.rounds, clock, order_rng)
             rows.append((label, best))
             if not args.no_memory:
-                memory_rows.append(
-                    (label, {key: peak_memory(once[key], base, v, clock) for key in ("erase", "ne")}))
+                peaks = {key: peak_memory(once[key], base, v, clock) for key in ("erase", "ne")}
+                memory_rows.append((label, peaks))
             del base, v
             gc.collect()
             print(f"  done: {label}", file=sys.stderr, flush=True)

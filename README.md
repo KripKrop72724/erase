@@ -113,7 +113,7 @@ TypeError: erase() argument 1 must be a mutable sequence, not tuple
 ## Implementation notes
 
 - **C extension.** For lists, `erase._erase` makes one O(n) pass that compares every item once and marks the matches in a bitmap, then compacts the list in place: kept items slide down with plain pointer moves, the length is set, and only then are the removed items released, so any `__del__` they trigger sees a consistent list.
-- **Fast comparisons.** Values of the exact types `str`, `int`, `float` and `bytes` are compared in C without calling `__eq__`, and built-in types that can never be equal, such as `None` and `str`, are not compared at all. Everything else goes through the normal `==`.
+- **Fast comparisons.** Items and values of the exact types `str`, `int`, `float` and `bytes` are compared directly in C, and built-in types that can never be equal, such as `None` and `str`, are not compared at all. Everything else goes through the normal `==`.
 - **Pure-Python fallback.** `erase._pure` implements the same semantics. It is used on PyPy, GraalPy and wherever no binary wheel fits, and when the extension cannot be compiled from the source distribution.
 - **Which one is active.** `erase.HAS_C_EXTENSION` is `True` when the C extension is in use. Set the environment variable `ERASE_PURE=1` before importing `erase` to use the pure-Python implementation anyway, for example to compare the two. `erase.__version__` gives the version.
 - **Free-threaded CPython.** Wheels for 3.14t and 3.15t. The extension does not need the GIL; it locks the list with a per-object critical section, as list methods do. On free-threaded builds a list's spare capacity is released at its next resize instead of during `erase`.

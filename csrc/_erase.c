@@ -43,9 +43,9 @@
  *     register, 64 items at a time.
  *   Guard: nothing at all happens until the first comparison that may run
  *     Python code.  Right before it, we take strong references to the list,
- *     the value and every object that compared equal so far (still in place:
- *     no Python code has run yet), and from then on to every match found
- *     before the next such comparison.  After the scan we check that the
+ *     the value, this module and every object that compared equal so far
+ *     (still in place: no Python code has run yet), and from then on to every
+ *     match found before the next such comparison.  After the scan we check that the
  *     size is unchanged and that every slot we are about to clear still holds
  *     the object that compared equal (we own a reference, so its address
  *     cannot have been reused).  Matches after the last such comparison need
@@ -332,7 +332,7 @@ vbuf_eq(const vbuf *v, const void *p)
     return memcmp(p, v->data, v->nbytes) == 0;
 }
 
-/* Both exact int (before 3.12, or not both compact): CPython's own int
+/* Both exact int (before 3.12, or both not compact): CPython's own int
    comparison, pure C.  1/0, or -1 with an exception set. */
 static ERASE_NOINLINE int
 int_eq_slow(PyObject *a, PyObject *b)
@@ -379,22 +379,25 @@ typedef struct {
    comparison that may run Python code; from then on buf[0:len] are strong
    references to the objects that compared equal at indices < hpos, in index
    order (hpos: the index after the last such comparison; -1 before it), and
-   on GIL builds we also hold references to seq and value. */
+   we also hold a reference to the module (its state holds the family table)
+   and, on GIL builds, to seq and value (free-threaded builds hold those for
+   the whole call). */
 typedef struct {
     PyObject **buf;
     Py_ssize_t len, cap, hpos;
-    PyObject *seq, *value;
+    PyObject *seq, *value, *module;
     PyObject *small[GUARD_SMALL];
 } guard_t;
 
 static ERASE_INLINE void
-guard_init(guard_t *g, PyObject *seq, PyObject *value)
+guard_init(guard_t *g, PyObject *seq, PyObject *value, PyObject *module)
 {
     g->buf = NULL;
     g->len = 0;
     g->hpos = -1;
     g->seq = seq;
     g->value = value;
+    g->module = module;
 }
 
 static ERASE_NOINLINE int
@@ -439,11 +442,12 @@ guard_catch_up(guard_t *g, uint64_t *bits, uint64_t acc,
 {
     bits[(size_t)i >> 6] = acc;
     if (g->buf == NULL) {
-        /* First time: from now on the list, the value and every match so far
-           may lose their last reference. */
+        /* First time: from now on the list, the value, the module and every
+           match so far may lose their last reference. */
         g->buf = g->small;
         g->cap = GUARD_SMALL;
         g->hpos = 0;
+        Py_INCREF(g->module);
 #ifndef Py_GIL_DISABLED
         Py_INCREF(g->seq);
         Py_INCREF(g->value);
@@ -507,6 +511,7 @@ guard_release(guard_t *g)
     Py_DECREF(g->value);
     Py_DECREF(g->seq);
 #endif
+    Py_DECREF(g->module);
 }
 
 /* Comparison of items[i] that may run Python code: PyObject_RichCompareBool
@@ -1050,7 +1055,7 @@ erase_list(PyObject *seq, PyObject *value, PyObject *module)
 {
     PyObject *result;
     guard_t g;
-    guard_init(&g, seq, value);
+    guard_init(&g, seq, value, module);
 #ifdef Py_GIL_DISABLED
     /* The critical section lives in the list: keep it alive until it ends
        (the arguments may be borrowed from a container that code run by a
