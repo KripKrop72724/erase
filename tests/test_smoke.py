@@ -21,7 +21,8 @@ def test_c_required_when_asked():
 def test_identity_and_equality():
     nan = float('nan')
     a = [nan, 1.0, nan, float('nan')]
-    assert erase(a, nan) == 2 and len(a) == 2
+    expected = a.count(nan)  # 2 on CPython; 3 on PyPy, where floats compare 'is' by value
+    assert erase(a, nan) == expected and len(a) == 4 - expected
     b = [1, 1.0, True, 2, '1']
     assert erase(b, 1) == 3 and b == [2, '1']
 
