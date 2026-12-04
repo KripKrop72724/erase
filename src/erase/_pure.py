@@ -13,10 +13,13 @@ follows the same rules as the C implementation:
   and the items that stay keep their order.
 * If a comparison (or the truth test of its result) raises, the exception
   propagates and the sequence is left unchanged.
-* If the sequence is changed while the comparisons run (by an ``__eq__``
-  method, for example), ``RuntimeError("list modified during erase()")`` is
-  raised and nothing is removed.  An item is never removed unless it was
-  compared equal to *value* and is still in the slot where that happened.
+* The comparisons may run Python code (``__eq__``, ``__bool__``) that
+  changes the sequence.  A list is scanned as it is at each step, up to its
+  original length.  If its length changed, or a slot about to be cleared no
+  longer holds the very object that compared equal there,
+  ``RuntimeError("list modified during erase()")`` is raised and nothing is
+  removed.  Other changes (an item replaced in a position that is kept) are
+  preserved.  An item is never removed unless it compared equal.
 
 It also provides :func:`_erase_generic`, the path for every mutable sequence
 that is not a plain list.  The C extension calls it for those arguments too,
@@ -118,10 +121,12 @@ def erase(seq: MutableSequence[Any], value: object, /) -> int:
     range, dict, set, None, ...) raises TypeError.
 
     If a comparison raises, the exception propagates and *seq* is left
-    unchanged.  If *seq* is modified while the comparisons run (by an
-    ``__eq__`` method, for example), RuntimeError is raised and nothing is
-    removed.  After removing most of the items of a large list, the memory
-    they occupied is given back.
+    unchanged.  If the comparisons change *seq* (an ``__eq__`` method, for
+    example) so that its length differs, or a slot about to be cleared no
+    longer holds the object that compared equal there, RuntimeError is
+    raised and nothing is removed; an item replaced in a position that is
+    kept stays.  After removing most of the items of a large list, the
+    memory they occupied is given back.
     """
     if not (
         isinstance(seq, list)
